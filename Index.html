@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>வீடு கட்டும் வரவு செலவு கணக்கு</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --green: #16a34a;
+      --red: #dc2626;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--primary); color: #fff;
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .icon-btn {
+      background: rgba(255,255,255,0.18); border: none; color: #fff;
+      font-size: 20px; width: 38px; height: 38px; border-radius: 10px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    header h1 { font-size: 17px; font-weight: 600; }
+
+    /* Slide Drawer */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      z-index: 40; display: none;
+    }
+    .overlay.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 270px;
+      background: var(--card); z-index: 50; transform: translateX(-100%);
+      transition: transform 0.25s ease; display: flex; flex-direction: column;
+      box-shadow: 2px 0 12px rgba(0,0,0,0.18);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-header {
+      background: var(--primary); color: #fff; padding: 20px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .drawer-item {
+      padding: 14px 18px; border: none; background: none; text-align: left;
+      font-size: 15px; color: var(--text); cursor: pointer;
+      display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border);
+    }
+    .drawer-item:hover { background: #f3f4f6; }
+
+    /* Layout & Cards */
+    main { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 16px;
+      margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab {
+      flex: 1; padding: 9px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-box {
+      padding: 12px; border-radius: 12px; background: #f8fafc; border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 18px; font-weight: 700; }
+    .text-green { color: var(--green); }
+    .text-red { color: var(--red); }
+
+    /* Form */
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 14px; background: #fff;
+    }
+    .btn {
+      width: 100%; padding: 11px; border: none; border-radius: 10px;
+      background: var(--primary); color: #fff; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    .btn:hover { background: var(--primary-dark); }
+    .btn-outline {
+      background: #fff; color: var(--primary); border: 1px solid var(--primary);
+    }
+    .btn-danger { background: var(--red); color: #fff; }
+
+    /* Category Bars */
+    .cat-row { margin-bottom: 12px; }
+    .cat-top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+    .bar-bg { height: 8px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 99px; }
+
+    /* Transactions List */
+    .tx-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-meta { font-size: 12px; color: var(--muted); }
+    .tx-amt { font-weight: 700; font-size: 15px; }
+    .del-btn {
+      background: #fee2e2; color: var(--red); border: none; padding: 4px 8px;
+      border-radius: 6px; font-size: 12px; cursor: pointer; margin-left: 8px;
+    }
+
+    /* Bottom Nav */
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: #fff; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; padding: 8px 4px;
+    }
+    .nav-btn {
+      background: none; border: none; font-size: 12px; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      cursor: pointer; padding: 4px 10px; border-radius: 8px;
+    }
+    .nav-btn span.emoji { font-size: 18px; }
+    .nav-btn.active { color: var(--primary); font-weight: 700; background: #eff6ff; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <button class="icon-btn" onclick="toggleDrawer(true)" aria-label="Menu">☰</button>
+    <h1>🏠 வீடு கட்டும் வரவு செலவு</h1>
+  </header>
+
+  <div class="overlay" id="overlay" onclick="toggleDrawer(false)"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <strong>☰ மெனு</strong>
+      <button class="icon-btn" onclick="toggleDrawer(false)">✕</button>
+    </div>
+    <button class="drawer-item" onclick="switchView('dashboard'); toggleDrawer(false)">📊 டாஷ்போர்டு</button>
+    <button class="drawer-item" onclick="switchView('categories'); toggleDrawer(false)">📂 வகைகள்</button>
+    <button class="drawer-item" onclick="switchView('transactions'); toggleDrawer(false)">📝 வரவு செலவு பட்டியல்</button>
+    <button class="drawer-item" onclick="switchView('backup'); toggleDrawer(false)">💾 Backup & Restore</button>
+  </aside>
+
+  <main>
+    <!-- Dashboard View -->
+    <section id="view-dashboard" class="view active">
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" onclick="setPeriod('daily', this)">தினசரி</button>
+          <button class="tab" onclick="setPeriod('weekly', this)">வாரம்</button>
+          <button class="tab" onclick="setPeriod('monthly', this)">மாதம்</button>
+          <button class="tab" onclick="setPeriod('all', this)">மொத்தம்</button>
+        </div>
+        <div class="grid-2">
+          <div class="stat-box">
+            <div class="stat-label">⬇️ Cash In (வரவு)</div>
+            <div class="stat-value text-green" id="stat-in">₹0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">⬆️ Cash Out (செலவு)</div>
+            <div class="stat-value text-red" id="stat-out">₹0</div>
+          </div>
+        </div>
+        <div class="stat-box" style="margin-top:10px;">
+          <div class="stat-label">மொத்த பட்ஜெட் vs மீதி</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
+            <strong id="stat-balance">₹0</strong>
+            <span class="tx-meta" id="stat-budget-pct">0% பயன்படுத்தப்பட்டது</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:10px; font-size:15px;">➕ புதிய வரவு / செலவு சேர்</h3>
+        <form id="tx-form">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>வகை</label>
+              <select id="tx-type">
+                <option value="out">⬆️ செலவு (Cash Out)</option>
+                <option value="in">⬇️ வரவு (Cash In)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>தொகை (₹)</label>
+              <input type="number" id="tx-amount" placeholder="எ.கா. 5000" required min="1" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>பிரிவு (Category)</label>
+              <select id="tx-category">
+                <option value="🧱 சிமெண்ட் & செங்கல்">🧱 சிமெண்ட் & செங்கல்</option>
+                <option value="🔩 கம்பி & இரும்பு">🔩 கம்பி & இரும்பு</option>
+                <option value="🪨 மணல் & ஜல்லி">🪨 மணல் & ஜல்லி</option>
+                <option value="👷 கூலி & ஒப்பந்தம்">👷 கூலி & ஒப்பந்தம்</option>
+                <option value="🔌 எலக்ட்ரிக்கல் & பிளம்பிங்">🔌 எலக்ட்ரிக்கல் & பிளம்பிங்</option>
+                <option value="🎨 டைல்ஸ் & பெயிண்ட்">🎨 டைல்ஸ் & பெயிண்ட்</option>
+                <option value="💰 வரவு / கடன் / சேமிப்பு">💰 வரவு / கடன் / சேமிப்பு</option>
+                <option value="📦 இதர செலவு">📦 இதர செலவு</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>தேதி</label>
+              <input type="date" id="tx-date" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>குறிப்பு</label>
+            <input type="text" id="tx-note" placeholder="எ.கா. 20 மூட்டை சிமெண்ட்" />
+          </div>
+          <button type="submit" class="btn">சேமி</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Categories View -->
+    <section id="view-categories" class="view">
+      <div class="card">
+        <h3 style="margin-bottom:12px;">📂 வகைவாரியான செலவு (Cash Out)</h3>
+        <div id="category-bars"></div>
+      </div>
+    </section>
+
+    <!-- Transactions View -->
+    <section id="view-transactions" class="view">
+      <div class="card">
+        <div class="form-group">
+          <input type="text" id="search-input" placeholder="🔍 தேடுங்கள்..." oninput="render()" />
+        </div>
+        <div id="tx-list"></div>
+      </div>
+    </section>
+
+    <!-- Backup View -->
+    <section id="view-backup" class="view">
+      <div class="card">
+        <h3 style="margin-bottom:10px;">⚙️ பட்ஜெட் அமைப்பு</h3>
+        <div class="form-group">
+          <label>மொத்த வீடு கட்டும் பட்ஜெட் (₹)</label>
+          <input type="number" id="budget-input" />
+        </div>
+        <button class="btn" onclick="saveBudget()">பட்ஜெட் சேமி</button>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:10px;">💾 Backup & Restore</h3>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button class="btn" onclick="exportJSON()">⬇️ JSON Backup பதிவிறக்கு</button>
+          <button class="btn btn-outline" onclick="exportCSV()">📊 CSV (Excel) பதிவிறக்கு</button>
+          <label class="btn btn-outline" style="text-align:center; cursor:pointer;">
+            ⬆️ JSON Backup மீட்டமை (Restore)
+            <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" />
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="dashboard" onclick="switchView('dashboard')">
+      <span class="emoji">📊</span>டாஷ்போர்டு
+    </button>
+    <button class="nav-btn" data-view="categories" onclick="switchView('categories')">
+      <span class="emoji">📂</span>வகைகள்
+    </button>
+    <button class="nav-btn" data-view="transactions" onclick="switchView('transactions')">
+      <span class="emoji">📝</span>பட்டியல்
+    </button>
+    <button class="nav-btn" onclick="toggleDrawer(true)">
+      <span class="emoji">☰</span>மெனு
+    </button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'house_construction_app_v1';
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      budget: 3500000,
+      transactions: []
+    };
+    let currentPeriod = 'daily';
+
+    document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('budget-input').value = state.budget;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function toggleDrawer(open) {
+      document.getElementById('drawer').classList.toggle('open', open);
+      document.getElementById('overlay').classList.toggle('open', open);
+    }
+
+    function switchView(view) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + view).classList.add('active');
+      document.querySelectorAll('.nav-btn[data-view]').forEach(b => {
+        b.classList.toggle('active', b.dataset.view === view);
+      });
+    }
+
+    function setPeriod(period, el) {
+      currentPeriod = period;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      render();
+    }
+
+    function formatINR(num) {
+      return '₹' + Number(num || 0).toLocaleString('en-IN');
+    }
+
+    function isInPeriod(dateStr, period) {
+      if (period === 'all') return true;
+      const d = new Date(dateStr + 'T00:00:00');
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (period === 'daily') return d.getTime() === today.getTime();
+      if (period === 'weekly') {
+        const weekAgo = new Date(today);
+        weekAgo.setDate(today.getDate() - 6);
+        return d >= weekAgo && d <= today;
+      }
+      if (period === 'monthly') {
+        return d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
+      }
+      return true;
+    }
+
+    document.getElementById('tx-form').addEventListener('submit', e => {
+      e.preventDefault();
+      state.transactions.unshift({
+        id: Date.now(),
+        type: document.getElementById('tx-type').value,
+        amount: Number(document.getElementById('tx-amount').value),
+        category: document.getElementById('tx-category').value,
+        date: document.getElementById('tx-date').value,
+        note: document.getElementById('tx-note').value.trim()
+      });
+      e.target.reset();
+      document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+      saveState();
+    });
+
+    function deleteTx(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+    }
+
+    function saveBudget() {
+      const val = Number(document.getElementById('budget-input').value);
+      if (val > 0) {
+        state.budget = val;
+        saveState();
+        alert('பட்ஜெட் சேமிக்கப்பட்டது!');
+      }
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, 'house-construction-backup.json');
+    }
+
+    function exportCSV() {
+      const header = ['Date', 'Type', 'Category', 'Note', 'Amount'];
+      const rows = state.transactions.map(t => [t.date, t.type, `"${t.category}"`, `"${t.note}"`, t.amount]);
+      const csv = [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+      downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'house-expenses.csv');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data.transactions)) {
+            state = data;
+            document.getElementById('budget-input').value = state.budget || 3500000;
+            saveState();
+            alert('Backup மீட்டமைக்கப்பட்டது!');
+          }
+        } catch {
+          alert('தவறான கோப்பு.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function render() {
+      let periodIn = 0, periodOut = 0, totalOut = 0;
+      const catTotals = {};
+
+      state.transactions.forEach(t => {
+        if (t.type === 'out') {
+          totalOut += t.amount;
+          catTotals[t.category] = (catTotals[t.category] || 0) + t.amount;
+        }
+        if (isInPeriod(t.date, currentPeriod)) {
+          if (t.type === 'in') periodIn += t.amount;
+          else periodOut += t.amount;
+        }
+      });
+
+      document.getElementById('stat-in').textContent = formatINR(periodIn);
+      document.getElementById('stat-out').textContent = formatINR(periodOut);
+      const balance = state.budget - totalOut;
+      document.getElementById('stat-balance').textContent = formatINR(balance);
+      const pct = state.budget > 0 ? Math.round((totalOut / state.budget) * 100) : 0;
+      document.getElementById('stat-budget-pct').textContent = `${pct}% பயன்படுத்தப்பட்டது`;
+
+      // Categories
+      const catDiv = document.getElementById('category-bars');
+      const entries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      catDiv.innerHTML = entries.length ? entries.map(([cat, amt]) => {
+        const p = totalOut > 0 ? Math.round((amt / totalOut) * 100) : 0;
+        return `<div class="cat-row">
+          <div class="cat-top"><span>${cat}</span><strong>${formatINR(amt)} (${p}%)</strong></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${p}%"></div></div>
+        </div>`;
+      }).join('') : '<p class="tx-meta">இன்னும் செலவுகள் எதுவும் பதிவு செய்யப்படவில்லை.</p>';
+
+      // Transactions
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const filtered = state.transactions.filter(t =>
+        t.category.toLowerCase().includes(q) || t.note.toLowerCase().includes(q) || t.date.includes(q)
+      );
+      document.getElementById('tx-list').innerHTML = filtered.length ? filtered.map(t => `
+        <div class="tx-item">
+          <div>
+            <div><strong>${t.category}</strong></div>
+            <div class="tx-meta">${t.date}${t.note ? ' • ' + t.note : ''}</div>
+          </div>
+          <div style="display:flex; align-items:center;">
+            <span class="tx-amt ${t.type === 'in' ? 'text-green' : 'text-red'}">${t.type === 'in' ? '+' : '-'}${formatINR(t.amount)}</span>
+            <button class="del-btn" onclick="deleteTx(${t.id})">🗑️</button>
+          </div>
+        </div>
+      `).join('') : '<p class="tx-meta">பதிவுகள் எதுவும் இல்லை.</p>';
+    }
+
+    render();
+  </script>
+</body>
+</html>
